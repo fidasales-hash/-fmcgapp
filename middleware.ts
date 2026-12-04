@@ -1,40 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAdminRequest } from '@/lib/adminSession';
 
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'DELETE', 'PUT']);
 
-function enforceAdminAuth(req: NextRequest): NextResponse {
-  const secret = process.env.ADMIN_SECRET;
-
+async function enforceAdminAuth(req: NextRequest): Promise<NextResponse> {
   // No secret configured — block in production, allow in dev
-  if (!secret) {
+  if (!process.env.ADMIN_SECRET) {
     if (process.env.NODE_ENV === 'production') {
       return new NextResponse('ADMIN_SECRET not configured', { status: 503 });
     }
     return NextResponse.next();
   }
 
-  const auth = req.headers.get('authorization') ?? '';
-  if (auth.startsWith('Basic ')) {
-    try {
-      const decoded = atob(auth.slice(6));
-      const password = decoded.slice(decoded.indexOf(':') + 1);
-      if (password === secret) return NextResponse.next();
-    } catch {}
-  }
+  if (await isAdminRequest(req)) return NextResponse.next();
 
-  return new NextResponse('Staff only', {
-    status: 401,
-    headers: { 'WWW-Authenticate': 'Basic realm="Clearance Shop Staff"' },
-  });
+  // Never send WWW-Authenticate: that is what made browsers pop up their own
+  // password box. Pages go to the /login page instead; API calls get a 401.
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    return NextResponse.json({ error: 'Staff only - sign in at /login' }, { status: 401 });
+  }
+  const url = req.nextUrl.clone();
+  url.pathname = '/login';
+  url.search = '';
+  url.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.redirect(url);
 }
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const method = req.method;
 
   // Seller self-service routes (singular "seller") do their own per-request
   // token auth inside the handler — never via ADMIN_SECRET.
   if (pathname.startsWith('/api/seller/')) return NextResponse.next();
+
+  // Staff sign-in / sign-out must be reachable while signed out.
+  if (pathname === '/api/login' || pathname === '/api/logout') return NextResponse.next();
 
   // Shared by the staff AND seller upload forms (AI label reading, AI
   // best-before reading, barcode lookup, web image search). Neither admin

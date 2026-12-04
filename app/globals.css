@@ -867,6 +867,8 @@ body {
 .admin-nav nav a { color: #fff; text-decoration: none; font-size: 0.9rem; font-weight: 600; padding: 0.6rem 0.85rem; border-radius: 8px; }
 .admin-nav nav a:hover { background: rgba(255,255,255,0.15); }
 .admin-nav nav a.active { background: #fff; color: var(--primary); font-weight: 700; }
+.admin-nav-logout { background: none; border: 1px solid rgba(255,255,255,0.5); color: #fff; font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.55rem 0.85rem; border-radius: 8px; cursor: pointer; }
+.admin-nav-logout:hover { background: rgba(255,255,255,0.15); }
 
 .dash { max-width: 1120px; margin: 0 auto; padding: 1.75rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.5rem; }
 .dash h2 { font-size: 1rem; font-weight: 800; margin-bottom: 0.75rem; }

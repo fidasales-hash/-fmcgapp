@@ -10,6 +10,10 @@ const TABS = [
 
 export default function AdminNav() {
   const pathname = usePathname();
+  async function signOut() {
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    window.location.href = '/login';
+  }
   return (
     <header className="admin-nav">
       <div className="admin-nav-inner">
@@ -29,6 +33,7 @@ export default function AdminNav() {
             </Link>
           ))}
           <a href={`/?from=${encodeURIComponent(pathname)}`}>View store ↗</a>
+          <button type="button" className="admin-nav-logout" onClick={signOut}>Sign out</button>
         </nav>
       </div>
     </header>

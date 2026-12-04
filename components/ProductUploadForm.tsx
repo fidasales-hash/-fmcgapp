@@ -75,7 +75,7 @@ export interface ProductUploadFormProps {
   // Extra headers merged into every fetch this form makes (its own submit,
   // plus the shared /api/analyze, /api/analyze-date, /api/barcode, /api/images
   // calls) — e.g. { 'x-seller-token': token }. Staff auth rides on the
-  // browser's already-cached Basic Auth credentials, so this is omitted there.
+  // admin_session login cookie (sent automatically), so this is omitted there.
   authHeaders?: Record<string, string>;
   // continuing = true when "Add and next" was used: the form has already reset
   // itself for the next product, so the caller should NOT close or remount it.
