@@ -273,6 +273,8 @@ body {
   overflow: hidden;
   border: 2px solid transparent;
   transition: transform 0.15s, box-shadow 0.15s;
+  display: flex;
+  flex-direction: column;
 }
 .card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.14); }
 .card.expired { border-color: #FFCDD2; }
@@ -295,7 +297,11 @@ body {
 .badge-fresh   { background: var(--green); color: #fff; }
 .badge-expired { background: var(--red);   color: #fff; }
 
-.card-body { padding: 0.45rem 0.5rem 0.6rem; }
+.card-body { padding: 0.45rem 0.5rem 0.6rem; flex: 1; display: flex; flex-direction: column; }
+.card-foot { margin-top: auto; padding-top: 0.3rem; }
+.qty-row { min-height: 1.35rem; margin-top: 0.15rem; }
+.qty-pill { display: inline-block; font-size: 0.72rem; font-weight: 700; color: var(--green); background: var(--green-bg); border-radius: 10px; padding: 0.1rem 0.5rem; }
+.qty-pill.low { color: var(--red); background: var(--red-bg); }
 .photo-arrow {
   position: absolute;
   top: 50%;

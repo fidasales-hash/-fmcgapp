@@ -302,6 +302,9 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
               {product.vegan  && <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: 10, background: '#dcfce7', color: '#15803d' }}>🌱 Vegan</span>}
             </div>
           )}
+          {product.notes && <p className="notes">{product.notes}</p>}
+          {/* Price, Best Before, stock and the button sit at the bottom of the card so they line up across a row. */}
+          <div className="card-foot">
           {product.price > 0 && (
             <div className="price-wrap">
               {hasDeal && (
@@ -314,7 +317,13 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
             </div>
           )}
           <p className="best-before">Best Before: {formatBB(product.bestBefore)}</p>
-          {product.notes && <p className="notes">{product.notes}</p>}
+          <div className="qty-row">
+            {!soldOut && product.quantity != null && product.quantity > 0 && (
+              <span className={`qty-pill${product.quantity <= 5 ? ' low' : ''}`}>
+                {product.quantity <= 5 ? `Only ${product.quantity} left` : `${product.quantity} available`}
+              </span>
+            )}
+          </div>
           {soldOut ? (
             <button className="btn-add-cart btn-sold-out" disabled>Sold out</button>
           ) : cartQty === 0 ? (
@@ -326,6 +335,7 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
               <button onClick={() => onUpdateQty(product.id, cartQty + 1)}>+</button>
             </div>
           )}
+          </div>
         </div>
       )}
       {edit && (
