@@ -213,6 +213,11 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
         <span className={`badge ${expired ? 'badge-expired' : 'badge-fresh'}`}>
           {expired ? 'Past Best Before' : 'In Date'}
         </span>
+        {!edit && !soldOut && product.quantity != null && product.quantity > 0 && (
+          <span className={`qty-pill${product.quantity <= 5 ? ' low' : ''}`}>
+            {product.quantity <= 5 ? `Only ${product.quantity} left` : `${product.quantity} left`}
+          </span>
+        )}
         {count > 1 && (
           <>
             {idx > 0 && (
@@ -303,7 +308,7 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
             </div>
           )}
           {product.notes && <p className="notes">{product.notes}</p>}
-          {/* Price, Best Before, stock and the button sit at the bottom of the card so they line up across a row. */}
+          {/* Price, Best Before and the button sit at the bottom of the card so they line up across a row. */}
           <div className="card-foot">
           {product.price > 0 && (
             <div className="price-wrap">
@@ -317,13 +322,6 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
             </div>
           )}
           <p className="best-before">Best Before: {formatBB(product.bestBefore)}</p>
-          <div className="qty-row">
-            {!soldOut && product.quantity != null && product.quantity > 0 && (
-              <span className={`qty-pill${product.quantity <= 5 ? ' low' : ''}`}>
-                {product.quantity <= 5 ? `Only ${product.quantity} left` : `${product.quantity} available`}
-              </span>
-            )}
-          </div>
           {soldOut ? (
             <button className="btn-add-cart btn-sold-out" disabled>Sold out</button>
           ) : cartQty === 0 ? (

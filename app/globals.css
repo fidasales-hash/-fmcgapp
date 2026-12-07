@@ -299,9 +299,8 @@ body {
 
 .card-body { padding: 0.45rem 0.5rem 0.6rem; flex: 1; display: flex; flex-direction: column; }
 .card-foot { margin-top: auto; padding-top: 0.3rem; }
-.qty-row { min-height: 1.35rem; margin-top: 0.15rem; }
-.qty-pill { display: inline-block; font-size: 0.72rem; font-weight: 700; color: var(--green); background: var(--green-bg); border-radius: 10px; padding: 0.1rem 0.5rem; }
-.qty-pill.low { color: var(--red); background: var(--red-bg); }
+.qty-pill { position: absolute; top: 0.4rem; right: 0.4rem; font-size: 0.62rem; font-weight: 800; color: var(--green); background: #fff; border: 1.5px solid var(--green); border-radius: 10px; padding: 0.05rem 0.4rem; white-space: nowrap; }
+.qty-pill.low { color: var(--red); border-color: var(--red); }
 .photo-arrow {
   position: absolute;
   top: 50%;
