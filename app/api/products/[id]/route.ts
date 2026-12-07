@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import { del, put } from '@vercel/blob';
 import { processProductImage } from '@/lib/imageProcess';
 import { deleteProduct, updateProduct, getProductByBarcode, getProductPhotoUrls } from '@/lib/db';
@@ -21,6 +22,8 @@ export async function PATCH(
     const notes = (formData.get('notes') as string)?.trim() ?? '';
     const price = parseFloat(formData.get('price') as string) || 0;
     const marketPrice = parseFloat(formData.get('marketPrice') as string) || 0;
+    // Left out of the form = keep the saved link (inline edits send one field).
+    const marketUrl = formData.has('marketUrl') ? cleanMarketUrl(formData.get('marketUrl')) : undefined;
     const barcode = (formData.get('barcode') as string)?.trim() ?? '';
     const kosher = formData.get('kosher') === 'true';
     const halal = formData.get('halal') === 'true';
@@ -45,7 +48,7 @@ export async function PATCH(
       clear2 || clear3;
 
     if (!hasPhotoChanges) {
-      await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, barcode, kosher, halal, vegan });
+      await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, marketUrl, barcode, kosher, halal, vegan });
       return NextResponse.json({ success: true });
     }
 
@@ -91,7 +94,7 @@ export async function PATCH(
       photoUrl3 = '';
     }
 
-    await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, barcode, kosher, halal, vegan, photoUrl, photoUrl2, photoUrl3 });
+    await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, marketUrl, barcode, kosher, halal, vegan, photoUrl, photoUrl2, photoUrl3 });
     return NextResponse.json({ success: true, photoUrl, photoUrl2, photoUrl3 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Unknown error';

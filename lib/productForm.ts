@@ -1,4 +1,5 @@
 import { put } from '@vercel/blob';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import sharp from 'sharp';
 import { processProductImage } from '@/lib/imageProcess';
 import { categorize } from '@/lib/categorize';
@@ -34,6 +35,7 @@ export async function buildProductFromFormData(formData: FormData, sellerId: str
   const notes = (formData.get('notes') as string | null)?.trim() ?? '';
   const price = parseFloat((formData.get('price') as string | null) ?? '0') || 0;
   const marketPrice = parseFloat((formData.get('marketPrice') as string | null) ?? '0') || 0;
+  const marketUrl = cleanMarketUrl(formData.get('marketUrl'));
   const qtyRaw = ((formData.get('quantity') as string | null) ?? '').trim();
   const quantity = qtyRaw === '' || isNaN(parseInt(qtyRaw, 10)) ? null : Math.max(0, parseInt(qtyRaw, 10));
   const category = (formData.get('category') as string | null)?.trim() || categorize(name);
@@ -110,7 +112,7 @@ export async function buildProductFromFormData(formData: FormData, sellerId: str
   const product: Product = {
     id, name, size, bestBefore,
     category,
-    notes, price, marketPrice, photoUrl, photoUrl2, photoUrl3,
+    notes, price, marketPrice, marketUrl, photoUrl, photoUrl2, photoUrl3,
     barcode, kosher, halal, vegan,
     addedAt: new Date().toISOString(),
     orderCount: 0,

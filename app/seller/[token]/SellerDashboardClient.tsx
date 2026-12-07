@@ -13,7 +13,7 @@ const DENIED_MESSAGES: Record<string, string> = {
   invalid: 'This seller link is invalid. Please check the URL you were given.',
 };
 
-type EditForm = { name: string; size: string; price: string; marketPrice: string; category: string; notes: string };
+type EditForm = { name: string; size: string; price: string; marketPrice: string; marketUrl: string; category: string; notes: string };
 
 export default function SellerDashboardClient({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
@@ -63,7 +63,7 @@ export default function SellerDashboardClient({ token }: { token: string }) {
 
   function startEdit(p: Product) {
     setEditingId(p.id);
-    setEditForm({ name: p.name, size: p.size, price: String(p.price), marketPrice: String(p.marketPrice), category: p.category, notes: p.notes });
+    setEditForm({ name: p.name, size: p.size, price: String(p.price), marketPrice: String(p.marketPrice), marketUrl: p.marketUrl ?? '', category: p.category, notes: p.notes });
     setEditPhoto(null);
   }
 
@@ -76,6 +76,7 @@ export default function SellerDashboardClient({ token }: { token: string }) {
       fd.append('size', editForm.size.trim());
       fd.append('price', editForm.price || '0');
       fd.append('marketPrice', editForm.marketPrice || '0');
+      fd.append('marketUrl', editForm.marketUrl.trim());
       fd.append('category', editForm.category);
       fd.append('notes', editForm.notes.trim());
       if (editPhoto) fd.append('photo', await compressImage(editPhoto));
@@ -145,6 +146,7 @@ export default function SellerDashboardClient({ token }: { token: string }) {
                 </select>
                 <input className="field" type="number" min="0" step="0.01" value={editForm.price} onChange={e => { const v = e.target.value; setEditForm(f => f && { ...f, price: v }); }} placeholder="Price (R)" />
                 <input className="field" type="number" min="0" step="0.01" value={editForm.marketPrice} onChange={e => { const v = e.target.value; setEditForm(f => f && { ...f, marketPrice: v }); }} placeholder="Market Price (R)" />
+                <input className="field" type="url" inputMode="url" value={editForm.marketUrl} onChange={e => { const v = e.target.value; setEditForm(f => f && { ...f, marketUrl: v }); }} placeholder="Market Price Link (optional) https://…" />
                 <textarea className="field" rows={2} value={editForm.notes} onChange={e => { const v = e.target.value; setEditForm(f => f && { ...f, notes: v }); }} placeholder="Notes" />
                 <input type="file" accept="image/*" onChange={e => setEditPhoto(e.target.files?.[0] ?? null)} />
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem' }}>

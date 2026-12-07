@@ -7,6 +7,7 @@ export interface Product {
   notes: string;
   price: number;       // ZAR clearance price
   marketPrice: number; // ZAR normal retail price
+  marketUrl?: string;  // page at a retailer showing marketPrice ('' = none)
   photoUrl: string;
   photoUrl2: string;
   photoUrl3: string;

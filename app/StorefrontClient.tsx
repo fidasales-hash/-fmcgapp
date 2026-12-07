@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { cleanMarketUrl, marketUrlHost } from '@/lib/marketUrl';
 import type { Product } from '@/lib/types';
 import StockSwitch from '@/components/StockSwitch';
 import EditableCell from '@/components/EditableCell';
@@ -192,6 +193,7 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
   } : {};
 
   const hasDeal = product.marketPrice > product.price;
+  const marketLink = cleanMarketUrl(product.marketUrl);
 
   return (
     <div id={`p-${product.id}`} className={`card ${expired ? 'expired' : 'fresh'}${soldOut ? ' sold-out' : ''}${edit ? ' card-editing' : ''}${flash ? ' card-flash' : ''}`}>
@@ -312,9 +314,14 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
           <div className="card-foot">
           {product.price > 0 && (
             <div className="price-wrap">
-              {hasDeal && (
+              {hasDeal && (marketLink ? (
+                <a className="market-price market-link" href={marketLink} target="_blank" rel="noopener noreferrer nofollow"
+                  title={`See it at ${marketUrlHost(marketLink)}`} aria-label={`Market price R ${Number(product.marketPrice).toFixed(2)}, see it at ${marketUrlHost(marketLink)} (opens a new tab)`}>
+                  R {Number(product.marketPrice).toFixed(2)}<span className="market-link-arrow" aria-hidden="true">↗</span>
+                </a>
+              ) : (
                 <span className="market-price">R {Number(product.marketPrice).toFixed(2)}</span>
-              )}
+              ))}
               <p className="price">R {Number(product.price).toFixed(2)}</p>
               {hasDeal && (
                 <span className="savings-badge">{Math.round((1 - product.price / product.marketPrice) * 100)}% off</span>

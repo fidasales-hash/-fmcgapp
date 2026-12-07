@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import { categorize } from '@/lib/categorize';
 import { CameraSlot, compressImage } from '@/components/CameraSlot';
 import type { Product } from '@/lib/types';
@@ -92,7 +93,7 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
   const [paste1, setPaste1] = useState<File | null>(null);
   const [paste2, setPaste2] = useState<File | null>(null);
   const [paste3, setPaste3] = useState<File | null>(null);
-  const [form, setForm] = useState({ name: '', size: '', bestBefore: '', notes: '', price: '', marketPrice: '', category: 'Other' });
+  const [form, setForm] = useState({ name: '', size: '', bestBefore: '', notes: '', price: '', marketPrice: '', marketUrl: '', category: 'Other' });
   const [analyzingCount, setAnalyzingCount] = useState(0);
   const analyzing = analyzingCount > 0;
   const [submitting, setSubmitting] = useState(false);
@@ -256,6 +257,8 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
             size: data.size || prev.size,
             category: (data.category && CATEGORIES.includes(data.category)) ? data.category : prev.category,
             marketPrice: data.marketPrice ? String(data.marketPrice) : prev.marketPrice,
+            // The link goes with the price it came from.
+            marketUrl: data.marketPrice ? (data.marketPriceUrl || '') : prev.marketUrl,
           }));
           if (data.marketPriceSource) setMarketPriceSource(data.marketPriceSource);
         }
@@ -308,6 +311,7 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
             notes:       prev.notes,
             price:       prev.price,
             marketPrice: prev.marketPrice,
+            marketUrl:   prev.marketUrl,
             category:    prev.category === 'Other' && aiCategory ? aiCategory : prev.category,
           };
         });
@@ -331,7 +335,7 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
     setMarketPriceSource('');
     setPickedImages([]);
     setImagesLoading(false);
-    setForm({ name: '', size: '', bestBefore: '', notes: '', price: '', marketPrice: '', category: 'Other' });
+    setForm({ name: '', size: '', bestBefore: '', notes: '', price: '', marketPrice: '', marketUrl: '', category: 'Other' });
     setSizeOverride(false);
     setKosher(false); setHalal(false); setVegan(false);
     setError('');
@@ -362,6 +366,7 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
       fd.append('notes', form.notes);
       fd.append('price', form.price);
       fd.append('marketPrice', form.marketPrice);
+      fd.append('marketUrl', form.marketUrl);
       fd.append('category', form.category);
       fd.append('barcode', barcode);
       fd.append('kosher', kosher ? 'true' : 'false');
@@ -646,6 +651,19 @@ export default function ProductUploadForm({ endpoint, authHeaders, onSuccess, sh
           onChange={e => { const v = e.target.value; setForm(f => ({ ...f, marketPrice: v })); }}
           className="field" style={{ marginBottom: 0 }} />
         {savePct > 0 && <p style={{ fontSize: '0.8rem', color: 'var(--green)', fontWeight: 600, margin: '0.3rem 0 0' }}>Customers will see: {savePct}% off</p>}
+      </div>
+      <div className="field-wrap">
+        <label className="field-label">
+          Market Price Link
+          <span style={{ marginLeft: '0.4rem', fontSize: '0.72rem', color: 'var(--muted)' }}>optional</span>
+        </label>
+        <input type="url" inputMode="url" placeholder="https://… page where it sells at the market price" value={form.marketUrl}
+          onChange={e => { const v = e.target.value; setForm(f => ({ ...f, marketUrl: v })); }}
+          className="field" style={{ marginBottom: 0 }} />
+        {cleanMarketUrl(form.marketUrl) && (
+          <a href={cleanMarketUrl(form.marketUrl)} target="_blank" rel="noopener noreferrer"
+            style={{ display: 'inline-block', marginTop: '0.3rem', fontSize: '0.8rem', fontWeight: 600, color: '#1565C0' }}>Open link ↗</a>
+        )}
       </div>
       <div className="field-wrap">
         <label className="field-label">Best Before</label>

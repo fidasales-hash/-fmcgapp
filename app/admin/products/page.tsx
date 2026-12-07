@@ -10,7 +10,7 @@ import { useNewProduct, NewProductRow, NewProductPanel } from '@/components/NewP
 
 const CATEGORIES = ['Drinks', 'Tinned & Canned', 'Snacks & Confectionery', 'Bakery & Cereals', 'Home & Cleaning', 'Health & Beauty', 'Baby & Toddler', 'Pet', 'Electronics', 'Other'];
 
-type EditForm = { name: string; size: string; bestBefore: string; category: string; notes: string; price: string; marketPrice: string; barcode: string; kosher: boolean; halal: boolean; vegan: boolean };
+type EditForm = { name: string; size: string; bestBefore: string; category: string; notes: string; price: string; marketPrice: string; marketUrl: string; barcode: string; kosher: boolean; halal: boolean; vegan: boolean };
 type EditPhotos = { file1: File | null; preview1: string; file2: File | null; preview2: string; clear2: boolean; file3: File | null; preview3: string; clear3: boolean };
 
 const CLAUDE_KEY = 'claudeApiEnabled';
@@ -27,7 +27,7 @@ export default function AdminPage() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [stockBusy, setStockBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<EditForm>({ name: '', size: '', bestBefore: '', category: 'Other', notes: '', price: '', marketPrice: '', barcode: '', kosher: false, halal: false, vegan: false });
+  const [editForm, setEditForm] = useState<EditForm>({ name: '', size: '', bestBefore: '', category: 'Other', notes: '', price: '', marketPrice: '', marketUrl: '', barcode: '', kosher: false, halal: false, vegan: false });
   const [editPhotos, setEditPhotos] = useState<EditPhotos>(EMPTY_PHOTOS);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -59,7 +59,7 @@ export default function AdminPage() {
     const d = new Date(p.bestBefore + 'T00:00:00');
     const bb = isNaN(d.getTime()) ? '' : p.bestBefore;
     bbValue.current = bb;
-    setEditForm({ name: p.name, size: p.size, bestBefore: bb, category: p.category, notes: p.notes, price: String(p.price ?? 0), marketPrice: String(p.marketPrice ?? 0), barcode: p.barcode ?? '', kosher: p.kosher ?? false, halal: p.halal ?? false, vegan: p.vegan ?? false });
+    setEditForm({ name: p.name, size: p.size, bestBefore: bb, category: p.category, notes: p.notes, price: String(p.price ?? 0), marketPrice: String(p.marketPrice ?? 0), marketUrl: p.marketUrl ?? '', barcode: p.barcode ?? '', kosher: p.kosher ?? false, halal: p.halal ?? false, vegan: p.vegan ?? false });
     setEditPhotos({ file1: null, preview1: p.photoUrl, file2: null, preview2: p.photoUrl2 ?? '', clear2: false, file3: null, preview3: p.photoUrl3 ?? '', clear3: false });
     setSaveError('');
   }
@@ -215,6 +215,7 @@ export default function AdminPage() {
       fd.append('notes', editForm.notes);
       fd.append('price', String(parseFloat(editForm.price) || 0));
       fd.append('marketPrice', String(parseFloat(editForm.marketPrice) || 0));
+      fd.append('marketUrl', editForm.marketUrl.trim());
       fd.append('barcode', editForm.barcode.trim());
       fd.append('kosher', editForm.kosher ? 'true' : 'false');
       fd.append('halal', editForm.halal ? 'true' : 'false');
@@ -482,6 +483,7 @@ export default function AdminPage() {
                     </select>
                     <input className="field" type="number" min="0" step="0.01" value={editForm.price} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, price: v })); }} placeholder="Price (R)" />
                     <input className="field" type="number" min="0" step="0.01" value={editForm.marketPrice} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, marketPrice: v })); }} placeholder="Market Price (R)" />
+                    <input className="field" type="url" inputMode="url" value={editForm.marketUrl} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, marketUrl: v })); }} placeholder="Market Price Link (optional) https://…" />
                     <textarea className="field" rows={2} value={editForm.notes} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, notes: v })); }} placeholder="Notes" />
                     <input className="field" value={editForm.barcode} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, barcode: v })); }} placeholder="Barcode (optional)" inputMode="numeric" />
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>

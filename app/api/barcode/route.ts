@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import { getProductByBarcode } from '@/lib/db';
 import { requireStaffOrSeller } from '@/lib/sellerAuth';
 
@@ -126,8 +127,8 @@ const RETAILER_NAMES: Record<string, string> = {
   'takealot.com': 'Takealot', 'amazon.co.za': 'Amazon',
 };
 
-async function lookupTavilyPrice(query: string): Promise<{ price: number; source: string }> {
-  if (!process.env.TAVILY_API_KEY) return { price: 0, source: '' };
+async function lookupTavilyPrice(query: string): Promise<{ price: number; source: string; url: string }> {
+  if (!process.env.TAVILY_API_KEY) return { price: 0, source: '', url: '' };
   try {
     const res = await fetch('https://api.tavily.com/search', {
       method: 'POST',
@@ -135,20 +136,21 @@ async function lookupTavilyPrice(query: string): Promise<{ price: number; source
       body: JSON.stringify({ api_key: process.env.TAVILY_API_KEY, query, search_depth: 'basic', max_results: 5, include_domains: SA_RETAIL_DOMAINS }),
     });
     const data = await res.json();
-    const pairs: { price: number; domain: string }[] = [];
+    const pairs: { price: number; domain: string; url: string }[] = [];
     for (const r of (data.results ?? [])) {
       let domain = '';
       try { domain = new URL(r.url).hostname.replace('www.', ''); } catch { /* ignore */ }
       const prices = [...(r.content ?? '').matchAll(/R\s*(\d+(?:[.,]\d{1,2})?)/gi)]
         .map((m: RegExpMatchArray) => parseFloat(m[1].replace(',', '.')))
         .filter((p: number) => p >= 1 && p < 10000);
-      pairs.push(...prices.map(p => ({ price: p, domain })));
+      pairs.push(...prices.map(p => ({ price: p, domain, url: String(r.url ?? '') })));
     }
-    if (!pairs.length) return { price: 0, source: '' };
+    if (!pairs.length) return { price: 0, source: '', url: '' };
     pairs.sort((a, b) => a.price - b.price);
-    const { price, domain } = pairs[Math.floor(pairs.length / 2)];
-    return { price, source: RETAILER_NAMES[domain] || domain };
-  } catch { return { price: 0, source: '' }; }
+    const { price, domain, url } = pairs[Math.floor(pairs.length / 2)];
+    // url = the retailer page the chosen price came from (the shop's market price link).
+    return { price, source: RETAILER_NAMES[domain] || domain, url };
+  } catch { return { price: 0, source: '', url: '' }; }
 }
 
 export async function POST(req: NextRequest) {
@@ -179,11 +181,12 @@ export async function POST(req: NextRequest) {
     // All four run in parallel
     const [serperResults, tavilyResult, duplicate] = await Promise.all([
       serperSearch(`${searchTerm} product`),
-      name ? lookupTavilyPrice(searchTerm) : Promise.resolve({ price: 0, source: '' }),
+      name ? lookupTavilyPrice(searchTerm) : Promise.resolve({ price: 0, source: '', url: '' }),
       getProductByBarcode(String(barcode)),
     ]);
     const marketPrice = tavilyResult.price;
     const marketPriceSource = tavilyResult.source;
+    const marketPriceUrl = cleanMarketUrl(tavilyResult.url);
 
     const serperName = parseSerperName(serperResults);
     const serperImageUrls = serperResults.map(r => r.imageUrl);
@@ -193,7 +196,7 @@ export async function POST(req: NextRequest) {
     const finalCategory = (category && category !== 'Other') ? category : 'Other';
 
     return NextResponse.json({
-      found, name: finalName, size: finalSize, category: finalCategory, marketPrice, marketPriceSource,
+      found, name: finalName, size: finalSize, category: finalCategory, marketPrice, marketPriceSource, marketPriceUrl,
       duplicate: duplicate ?? null,
       sources: {
         serper: { name: serperName, images: serperImageUrls },

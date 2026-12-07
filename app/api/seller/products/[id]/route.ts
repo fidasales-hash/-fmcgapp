@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import { del, put } from '@vercel/blob';
 import { processProductImage } from '@/lib/imageProcess';
 import { getProductOwnership, updateProduct, deleteProduct } from '@/lib/db';
@@ -36,6 +37,7 @@ export async function PATCH(
     const notes = (formData.get('notes') as string | null)?.trim() ?? '';
     const price = parseFloat(formData.get('price') as string) || 0;
     const marketPrice = parseFloat(formData.get('marketPrice') as string) || 0;
+    const marketUrl = formData.has('marketUrl') ? cleanMarketUrl(formData.get('marketUrl')) : undefined;
     const photo = formData.get('photo') as File | null;
 
     if (!name) return NextResponse.json({ error: 'Product name required' }, { status: 400 });
@@ -51,7 +53,7 @@ export async function PATCH(
     }
 
     const ok = await updateProduct(id, {
-      name, size, category, notes, price, marketPrice,
+      name, size, category, notes, price, marketPrice, marketUrl,
       ...(photoUrl !== undefined ? { photoUrl, photoUrl2: owned.photoUrl2, photoUrl3: owned.photoUrl3 } : {}),
     }, seller.id);
 

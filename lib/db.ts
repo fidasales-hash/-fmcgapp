@@ -31,6 +31,7 @@ async function ensureTable() {
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_url_3 TEXT DEFAULT ''`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS price NUMERIC DEFAULT 0`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS market_price NUMERIC DEFAULT 0`;
+  await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS market_url TEXT DEFAULT ''`;
   await db`ALTER TABLE products ALTER COLUMN best_before DROP NOT NULL`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT DEFAULT ''`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS kosher BOOLEAN DEFAULT false`;
@@ -71,6 +72,7 @@ function mapProductRow(r: any): Product {
     notes: String(r.notes ?? ''),
     price: Number(r.price ?? 0),
     marketPrice: Number(r.market_price ?? 0),
+    marketUrl: String(r.market_url ?? ''),
     photoUrl: String(r.photo_url),
     photoUrl2: String(r.photo_url_2 ?? ''),
     photoUrl3: String(r.photo_url_3 ?? ''),
@@ -129,8 +131,8 @@ export async function insertProduct(p: Product) {
   await ensureTable();
   const db = getDb();
   await db`
-    INSERT INTO products (id, name, size, best_before, category, notes, price, market_price, photo_url, photo_url_2, photo_url_3, barcode, kosher, halal, vegan, seller_id, added_at, quantity)
-    VALUES (${p.id}, ${p.name}, ${p.size}, ${p.bestBefore || null}, ${p.category}, ${p.notes}, ${p.price}, ${p.marketPrice ?? 0}, ${p.photoUrl}, ${p.photoUrl2}, ${p.photoUrl3 ?? ''}, ${p.barcode ?? ''}, ${p.kosher ?? false}, ${p.halal ?? false}, ${p.vegan ?? false}, ${p.sellerId ?? ''}, ${p.addedAt}, ${p.quantity ?? null})
+    INSERT INTO products (id, name, size, best_before, category, notes, price, market_price, market_url, photo_url, photo_url_2, photo_url_3, barcode, kosher, halal, vegan, seller_id, added_at, quantity)
+    VALUES (${p.id}, ${p.name}, ${p.size}, ${p.bestBefore || null}, ${p.category}, ${p.notes}, ${p.price}, ${p.marketPrice ?? 0}, ${p.marketUrl ?? ''}, ${p.photoUrl}, ${p.photoUrl2}, ${p.photoUrl3 ?? ''}, ${p.barcode ?? ''}, ${p.kosher ?? false}, ${p.halal ?? false}, ${p.vegan ?? false}, ${p.sellerId ?? ''}, ${p.addedAt}, ${p.quantity ?? null})
   `;
 }
 
@@ -180,6 +182,7 @@ export async function updateProduct(id: string, u: Partial<Product>, sellerId?: 
         notes        = ${u.notes ?? ''},
         price        = ${u.price ?? 0},
         market_price = ${u.marketPrice ?? 0},
+        market_url   = COALESCE(${u.marketUrl ?? null}, market_url),
         barcode      = ${u.barcode ?? ''},
         kosher       = ${u.kosher ?? false},
         halal        = ${u.halal ?? false},
@@ -201,6 +204,7 @@ export async function updateProduct(id: string, u: Partial<Product>, sellerId?: 
         notes        = ${u.notes ?? ''},
         price        = ${u.price ?? 0},
         market_price = ${u.marketPrice ?? 0},
+        market_url   = COALESCE(${u.marketUrl ?? null}, market_url),
         barcode      = ${u.barcode ?? ''},
         kosher       = ${u.kosher ?? false},
         halal        = ${u.halal ?? false},
