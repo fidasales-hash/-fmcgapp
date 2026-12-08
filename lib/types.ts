@@ -9,6 +9,12 @@ export interface Product {
   marketPrice: number; // ZAR normal retail price
   marketUrl?: string;  // page at a retailer showing marketPrice ('' = none)
   marketCheckedAt?: string; // ISO time the link/market price was last saved ('' = never)
+  // Colours / flavours: products sharing a groupId show as one shop card.
+  // Each keeps its own photo, barcode, price, qty and stock; name, category
+  // and size are kept the same across the group.
+  groupId?: string;      // '' = not grouped
+  variantName?: string;  // e.g. "Love That Red", "Lemon"
+  variantColor?: string; // optional dot colour, e.g. "#b71c1c"
   photoUrl: string;
   photoUrl2: string;
   photoUrl3: string;

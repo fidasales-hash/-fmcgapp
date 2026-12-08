@@ -8,7 +8,9 @@ import EditableCell from '@/components/EditableCell';
 import DietChips from '@/components/DietChips';
 import { useNewProduct } from '@/components/NewProductDraft';
 import ShopNewProductCard from '@/components/ShopNewProductCard';
-import { saveProductFields, saveProductPhoto, clearProductPhoto, rotatedPhoto, saveProductQuantity, saveProductStock, removeProduct } from '@/lib/productEdits';
+import { saveProductFields, saveProductPhoto, clearProductPhoto, rotatedPhoto, saveProductQuantity, saveProductStock, removeProduct, saveVariant, leaveGroup, addColour, groupAsColours } from '@/lib/productEdits';
+import VariantBar, { type VariantEdit } from '@/components/VariantBar';
+import { groupForCards, nameWithVariant, variantLabel } from '@/lib/variants';
 
 const WHATSAPP_NUMBER = '27615807797';
 
@@ -132,7 +134,7 @@ type CardEdit = {
   busy: string; // '' or what's being saved, shown over the photo
 };
 
-function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, onUpdateQty, edit, flash }: {
+function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, onUpdateQty, edit, flash, variantBar }: {
   product: Product;
   onExpand: (urls: string[], index: number) => void;
   onMarketInfo: (product: Product) => void;
@@ -141,6 +143,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
   onUpdateQty: (id: string, qty: number) => void;
   edit?: CardEdit;
   flash?: boolean;
+  variantBar?: React.ReactNode; // colour / flavour chips, under the size
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
@@ -278,6 +281,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
           <div className="ce-size">
             <EditableCell value={product.size ?? ''} display={product.size || '+ Size'} onSave={v => edit.save({ size: v })} />
           </div>
+          {variantBar}
           <div className="ce-price">
             <span className="ce-deal">
               <EditableCell type="number" value={product.marketPrice ? String(Number(product.marketPrice)) : ''}
@@ -303,6 +307,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
           <span className="cat-label">{product.category}</span>
           <h2>{product.name}</h2>
           {product.size && <p className="size">{product.size}</p>}
+          {variantBar}
           {product.sellerName && <p style={{ fontSize: '0.75rem', color: 'var(--muted)', margin: '0 0 0.3rem' }}>Sold by {product.sellerName}</p>}
           {(product.halal || product.kosher || product.vegan) && (
             <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.3rem' }}>
@@ -374,6 +379,35 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
   );
 }
 
+// One shop card for a product and its colours / flavours. The chips pick
+// which colour the card shows; photo, price, stock, cart and (in edit mode)
+// every edit then apply to that colour only.
+function GroupCard({ group, editFor, variantEdit, cartQtyFor, flashId, ...rest }: {
+  group: Product[];
+  editFor?: (p: Product) => CardEdit;
+  variantEdit?: VariantEdit;
+  cartQtyFor: (id: string) => number;
+  flashId: string;
+  onExpand: (urls: string[], index: number) => void;
+  onMarketInfo: (product: Product) => void;
+  onAddToCart: (product: Product) => void;
+  onUpdateQty: (id: string, qty: number) => void;
+}) {
+  const [selId, setSelId] = useState('');
+  // Default: the first colour that's in stock.
+  const selected = group.find(p => p.id === selId) ?? group.find(p => p.inStock !== false) ?? group[0];
+  return (
+    <ProductCard
+      {...rest}
+      product={selected}
+      cartQty={cartQtyFor(selected.id)}
+      edit={editFor?.(selected)}
+      flash={group.some(p => p.id === flashId)}
+      variantBar={<VariantBar group={group} selected={selected} onSelect={setSelId} edit={variantEdit} />}
+    />
+  );
+}
+
 type CustomerDetails = {
   name: string;
   phone: string;
@@ -423,7 +457,7 @@ function CartDrawer({ cart, onClose, onUpdateQty, onRemove, onClear }: {
       : 'Collection',
     '',
     ...cart.map((i, idx) => [
-      `*${idx + 1}. ${i.product.name}${i.product.size ? ` (${i.product.size})` : ''}*`,
+      `*${idx + 1}. ${nameWithVariant(i.product)}${i.product.size ? ` (${i.product.size})` : ''}*`,
       `${i.qty} x R${i.product.price.toFixed(2)} = R${(i.product.price * i.qty).toFixed(2)}`,
     ].join('\n')),
     '',
@@ -509,6 +543,7 @@ function CartDrawer({ cart, onClose, onUpdateQty, onRemove, onClear }: {
                   <img src={product.photoUrl} alt={product.name} className="cart-item-img" />
                   <div className="cart-item-info">
                     <p className="cart-item-name">{product.name}</p>
+                    {product.variantName && <p className="cart-item-variant">{product.variantName}</p>}
                     {product.size && <p className="cart-item-size">{product.size}</p>}
                     <p className="cart-item-price">R {(product.price * qty).toFixed(2)}</p>
                   </div>
@@ -580,9 +615,60 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
   async function editSave(p: Product, changes: Partial<Product>): Promise<boolean> {
     const next = { ...p, ...changes };
     replaceProduct(next);
-    try { await saveProductFields(next); return true; }
+    try {
+      await saveProductFields(next);
+      // Name, category and size are shared by all colours of a product (the server copies them too).
+      if (p.groupId && ('name' in changes || 'category' in changes || 'size' in changes)) {
+        setProducts(prev => prev.map(x => x.groupId === p.groupId && x.id !== p.id ? { ...x, name: next.name, category: next.category, size: next.size } : x));
+      }
+      return true;
+    }
     catch (e) { replaceProduct(p); alert(`Couldn't save. ${e instanceof Error && e.message !== 'Save failed' ? e.message : SIGN_IN}`); return false; }
   }
+
+  // Colours / flavours (edit mode).
+  const variantEdit: VariantEdit = {
+    rename: async (p, name) => {
+      replaceProduct({ ...p, variantName: name });
+      try { await saveVariant(p.id, { variantName: name }); return true; }
+      catch { replaceProduct(p); alert(`Couldn't save. ${SIGN_IN}`); return false; }
+    },
+    setColor: async (p, color) => {
+      replaceProduct({ ...p, variantColor: color });
+      try { await saveVariant(p.id, { variantColor: color }); }
+      catch { replaceProduct(p); alert(`Couldn't save. ${SIGN_IN}`); }
+    },
+    // Returns the new colour's id so its card can switch to it.
+    add: async (from, name) => {
+      try {
+        const added = await addColour(from.id, name);
+        setProducts(prev => [...prev.map(x => x.id === from.id && !x.groupId ? { ...x, groupId: from.id } : x), added]);
+        return added.id;
+      } catch (e) { alert(`Couldn't add it. ${e instanceof Error && e.message !== 'Save failed' ? e.message : SIGN_IN}`); }
+    },
+    leave: async p => {
+      try {
+        await leaveGroup(p.id);
+        setProducts(prev => {
+          const rest = prev.filter(x => x.groupId === p.groupId && x.id !== p.id);
+          return prev.map(x => x.id === p.id || (rest.length < 2 && x.groupId === p.groupId) ? { ...x, groupId: '' } : x);
+        });
+      } catch { alert(`Couldn't save. ${SIGN_IN}`); }
+    },
+    join: async (into, otherId) => {
+      const other = products.find(x => x.id === otherId);
+      if (!other) return;
+      // Joining into an existing group keeps that group's name; otherwise this card's name wins.
+      const ids = other.groupId ? [otherId, into.id] : [into.id, otherId];
+      if (!confirm(`Show "${other.name}" as a colour of this card? Its name, category and size become "${other.groupId ? other.name : into.name}".`)) return;
+      try {
+        const grouped = await groupAsColours(ids);
+        const byId = new Map(grouped.map(g => [g.id, g]));
+        setProducts(prev => prev.map(x => byId.get(x.id) ?? x));
+      } catch (e) { alert(`Couldn't join them. ${e instanceof Error && e.message !== 'Save failed' ? e.message : SIGN_IN}`); }
+    },
+    joinOptions: [],
+  };
   async function withPhotoBusy(p: Product, label: string, run: () => Promise<{ photoUrl?: string; photoUrl2?: string; photoUrl3?: string }>) {
     setBusy(b => ({ ...b, [p.id]: label }));
     try {
@@ -778,13 +864,25 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
       return (
         (category === 'All' || p.category === category) &&
         (status === 'All' || (status === 'In Date' && !expired) || (status === 'Past Best Before' && expired)) &&
-        (!search || p.name.toLowerCase().includes(search.toLowerCase())) &&
+        (!search || `${p.name} ${p.variantName ?? ''}`.toLowerCase().includes(search.toLowerCase())) &&
         (sort !== 'under-100' || p.price < 100)
       );
     })
     .sort(order
       ? (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)
       : sortFn);
+  // Colours of one product share a card, placed where its first colour sorts.
+  const cards = groupForCards(filtered);
+
+  // Edit mode "Join another product": every other card, one line per group.
+  const joinList = editing ? groupForCards([...products].sort((a, b) => a.name.localeCompare(b.name))) : [];
+  function joinOptionsFor(group: Product[]) {
+    const mine = new Set(group.map(p => p.id));
+    return joinList.filter(g => !g.some(p => mine.has(p.id))).map(g => ({
+      id: g[0].id,
+      label: g.length > 1 ? `${g[0].name} (${g.length} ${variantLabel(g[0].category).toLowerCase()}s)` : `${g[0].name}${g[0].size ? ` · ${g[0].size}` : ''}`,
+    }));
+  }
 
   return (
     <>
@@ -938,17 +1036,18 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
             )}
             <div className="grid">
               {adminBack && editMode && <ShopNewProductCard api={np} notice={newNotice} />}
-              {filtered.map(product => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
+              {cards.map(group => (
+                <GroupCard
+                  key={group[0].groupId || group[0].id}
+                  group={group}
                   onExpand={(urls, idx) => { setLightboxImgs(urls); setLightboxIdx(idx); }}
                   onMarketInfo={setMarketInfo}
                   onAddToCart={addToCart}
-                  cartQty={cart.find(i => i.product.id === product.id)?.qty ?? 0}
+                  cartQtyFor={id => cart.find(i => i.product.id === id)?.qty ?? 0}
                   onUpdateQty={updateQty}
-                  edit={adminBack && editMode ? editApi(product) : undefined}
-                  flash={flashId === product.id}
+                  editFor={editing ? editApi : undefined}
+                  variantEdit={editing ? { ...variantEdit, joinOptions: joinOptionsFor(group) } : undefined}
+                  flashId={flashId}
                 />
               ))}
             </div>

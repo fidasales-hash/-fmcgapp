@@ -33,6 +33,9 @@ async function ensureTable() {
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS market_price NUMERIC DEFAULT 0`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS market_url TEXT DEFAULT ''`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS market_checked TIMESTAMPTZ`;
+  await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS group_id TEXT DEFAULT ''`;
+  await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS variant_name TEXT DEFAULT ''`;
+  await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS variant_color TEXT DEFAULT ''`;
   await db`ALTER TABLE products ALTER COLUMN best_before DROP NOT NULL`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT DEFAULT ''`;
   await db`ALTER TABLE products ADD COLUMN IF NOT EXISTS kosher BOOLEAN DEFAULT false`;
@@ -75,6 +78,9 @@ function mapProductRow(r: any): Product {
     marketPrice: Number(r.market_price ?? 0),
     marketUrl: String(r.market_url ?? ''),
     marketCheckedAt: r.market_checked ? new Date(r.market_checked).toISOString() : '',
+    groupId: String(r.group_id ?? ''),
+    variantName: String(r.variant_name ?? ''),
+    variantColor: String(r.variant_color ?? ''),
     photoUrl: String(r.photo_url),
     photoUrl2: String(r.photo_url_2 ?? ''),
     photoUrl3: String(r.photo_url_3 ?? ''),
@@ -273,6 +279,107 @@ export async function deleteProduct(id: string, sellerId?: string): Promise<{ ph
   `;
   if (!rows[0]) return null;
   return { photoUrl: String(rows[0].photo_url), photoUrl2: String(rows[0].photo_url_2 ?? ''), photoUrl3: String(rows[0].photo_url_3 ?? '') };
+}
+
+// ── Colours / flavours ─────────────────────────────────────────────────────
+// A group is just products sharing group_id. Name, category and size are kept
+// the same across a group; everything else is per colour.
+
+export async function getProductGroupId(id: string): Promise<string | null> {
+  const db = getDb();
+  const rows = await db`SELECT group_id FROM products WHERE id = ${id}`;
+  return rows[0] ? String(rows[0].group_id ?? '') : null;
+}
+
+// After a name/category/size edit on one colour, copy it to the others.
+export async function syncGroupShared(id: string): Promise<void> {
+  const db = getDb();
+  await db`
+    UPDATE products p SET name = s.name, category = s.category, size = s.size
+    FROM products s
+    WHERE s.id = ${id} AND s.group_id <> '' AND p.group_id = s.group_id AND p.id <> s.id
+  `;
+}
+
+export async function setProductVariant(id: string, v: { variantName?: string; variantColor?: string }): Promise<boolean> {
+  await ensureTable();
+  const db = getDb();
+  const rows = await db`
+    UPDATE products SET
+      variant_name  = COALESCE(${v.variantName ?? null}, variant_name),
+      variant_color = COALESCE(${v.variantColor ?? null}, variant_color)
+    WHERE id = ${id} RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+// Puts products into one group. If any of them is already in a group, that
+// whole group joins too. Name, category and size follow the first product.
+// Returns the group's products.
+export async function groupProducts(ids: string[]): Promise<Product[]> {
+  await ensureTable();
+  const db = getDb();
+  if (ids.length < 2) return [];
+  const rows = await db`SELECT id, group_id FROM products WHERE id = ANY(${ids}::text[])`;
+  if (rows.length < 2) return [];
+  const first = rows.find((r: any) => String(r.id) === ids[0]) ?? rows[0];
+  const groupId = String(first.group_id || first.id);
+  const oldGroups = rows.map((r: any) => String(r.group_id ?? '')).filter(Boolean);
+  // Empty arrays can't be typed by Postgres, so the old-group part only runs when there is one.
+  await db`UPDATE products SET group_id = ${groupId} WHERE id = ANY(${ids}::text[])`;
+  if (oldGroups.length) await db`UPDATE products SET group_id = ${groupId} WHERE group_id = ANY(${oldGroups}::text[])`;
+  await syncGroupShared(String(first.id));
+  const out = await db`
+    SELECT p.*, s.business_name AS seller_name FROM products p
+    LEFT JOIN sellers s ON s.id = p.seller_id
+    WHERE p.group_id = ${groupId} ORDER BY p.added_at
+  `;
+  return out.map(mapProductRow);
+}
+
+// Takes one colour out of its group. A group left with one product is undone.
+export async function ungroupProduct(id: string): Promise<void> {
+  await ensureTable();
+  const db = getDb();
+  const groupId = await getProductGroupId(id);
+  if (!groupId) return;
+  await db`UPDATE products SET group_id = '' WHERE id = ${id}`;
+  await tidyGroup(groupId);
+}
+
+// A group with only one product left is no group: clear it.
+export async function tidyGroup(groupId: string): Promise<void> {
+  if (!groupId) return;
+  const db = getDb();
+  await db`
+    UPDATE products SET group_id = ''
+    WHERE group_id = ${groupId} AND (SELECT COUNT(*) FROM products WHERE group_id = ${groupId}) < 2
+  `;
+}
+
+// "+ Colour": a copy of the product as a new colour in its group (the group
+// is started if needed). Copies name, size, category, prices, market link,
+// best before, notes and dietary tags; no photos, barcode or quantity.
+export async function addColourCopy(sourceId: string, newId: string, variantName: string): Promise<Product | null> {
+  await ensureTable();
+  const db = getDb();
+  await db`UPDATE products SET group_id = id WHERE id = ${sourceId} AND (group_id IS NULL OR group_id = '')`;
+  const rows = await db`
+    INSERT INTO products (id, name, size, best_before, category, notes, price, market_price, market_url, market_checked,
+      photo_url, photo_url_2, photo_url_3, barcode, kosher, halal, vegan, seller_id, added_at, quantity, in_stock,
+      group_id, variant_name, variant_color)
+    SELECT ${newId}, name, size, best_before, category, notes, price, market_price, market_url, market_checked,
+      '', '', '', '', kosher, halal, vegan, seller_id, ${new Date().toISOString()}, NULL, true,
+      group_id, ${variantName}, ''
+    FROM products WHERE id = ${sourceId}
+    RETURNING id
+  `;
+  if (!rows[0]) return null;
+  const out = await db`
+    SELECT p.*, s.business_name AS seller_name FROM products p
+    LEFT JOIN sellers s ON s.id = p.seller_id WHERE p.id = ${newId}
+  `;
+  return out[0] ? mapProductRow(out[0]) : null;
 }
 
 export async function createSeller(input: { businessName: string; contactName: string; phone: string; email: string }): Promise<Seller> {

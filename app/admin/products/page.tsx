@@ -8,6 +8,8 @@ import EditableCell from '@/components/EditableCell';
 import DropZone from '@/components/PhotoDropZone';
 import { isExpired, exportCSV } from '@/lib/productUtils';
 import { useNewProduct, NewProductRow, NewProductPanel } from '@/components/NewProductDraft';
+import { groupForCards, variantLabel } from '@/lib/variants';
+import { saveVariant, leaveGroup, addColour, groupAsColours } from '@/lib/productEdits';
 
 const CATEGORIES = ['Drinks', 'Tinned & Canned', 'Snacks & Confectionery', 'Bakery & Cereals', 'Home & Cleaning', 'Health & Beauty', 'Baby & Toddler', 'Pet', 'Electronics', 'Other'];
 
@@ -328,6 +330,10 @@ export default function AdminPage() {
       fd.append('vegan', next.vegan ? 'true' : 'false');
       const res = await fetch(`/api/products/${p.id}`, { method: 'PATCH', body: fd });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      // Name, category and size are shared by a product's colours (the server copies them too).
+      if (p.groupId && ('name' in changes || 'category' in changes || 'size' in changes)) {
+        setProducts(prev => prev.map(x => x.groupId === p.groupId && x.id !== p.id ? { ...x, name: next.name, category: next.category, size: next.size } : x));
+      }
       return true;
     } catch (e) {
       setProducts(prev => prev.map(x => x.id === p.id ? p : x));
@@ -348,13 +354,68 @@ export default function AdminPage() {
     if (!confirm('Remove this product from the store?')) return;
     setDeleting(id);
     await fetch(`/api/products/${id}`, { method: 'DELETE' });
-    setProducts(prev => prev.filter(p => p.id !== id));
+    setProducts(prev => untangle(prev.filter(p => p.id !== id)));
     setDeleting(null);
+  }
+
+  // ── Colours / flavours ──
+  // Ticked rows, for "Group as colours".
+  const [picked, setPicked] = useState<string[]>([]);
+  const [grouping, setGrouping] = useState(false);
+  function togglePick(id: string) { setPicked(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]); }
+  // A group with one product left isn't a group any more.
+  function untangle(list: Product[]): Product[] {
+    const counts = new Map<string, number>();
+    for (const p of list) if (p.groupId) counts.set(p.groupId, (counts.get(p.groupId) ?? 0) + 1);
+    return list.map(p => p.groupId && (counts.get(p.groupId) ?? 0) < 2 ? { ...p, groupId: '' } : p);
+  }
+  async function groupPicked() {
+    const list = products.filter(p => picked.includes(p.id));
+    if (list.length < 2) return;
+    // An existing group keeps its name: put a grouped product first.
+    const ids = [...list.filter(p => p.groupId), ...list.filter(p => !p.groupId)].map(p => p.id);
+    const first = products.find(p => p.id === ids[0])!;
+    if (!confirm(`Show these ${list.length} as colours of one product? They'll all be called "${first.name}"${first.size ? ` (${first.size})` : ''} in the ${first.category} category. Type each one's colour or flavour name under its name.`)) return;
+    setGrouping(true);
+    try {
+      const grouped = await groupAsColours(ids);
+      const byId = new Map(grouped.map(g => [g.id, g]));
+      setProducts(prev => prev.map(x => byId.get(x.id) ?? x));
+      setPicked([]);
+    } catch (e) { alert(`Couldn't group them. ${e instanceof Error ? e.message : ''}`); }
+    setGrouping(false);
+  }
+  async function renameVariant(p: Product, name: string): Promise<boolean> {
+    setProducts(prev => prev.map(x => x.id === p.id ? { ...x, variantName: name } : x));
+    try { await saveVariant(p.id, { variantName: name }); return true; }
+    catch { setProducts(prev => prev.map(x => x.id === p.id ? { ...x, variantName: p.variantName } : x)); alert("Couldn't save. Try again."); return false; }
+  }
+  async function addAnotherColour(p: Product) {
+    const label = variantLabel(p.category).toLowerCase();
+    if (!p.variantName) {
+      const current = prompt(`First, what ${label} is this one? (e.g. ${label === 'flavour' ? 'Lemon' : 'Red'})`)?.trim();
+      if (!current) return;
+      if (!(await renameVariant(p, current))) return;
+    }
+    const name = prompt(`Name of the new ${label}:`)?.trim();
+    if (!name) return;
+    try {
+      const added = await addColour(p.id, name);
+      setProducts(prev => [...prev.map(x => x.id === p.id && !x.groupId ? { ...x, groupId: p.id } : x), added]);
+      setFlashId(added.id);
+      openPhotos(added); // straight to its photo, link and save
+    } catch (e) { alert(`Couldn't add it. ${e instanceof Error ? e.message : ''}`); }
+  }
+  async function removeFromGroup(p: Product) {
+    try {
+      await leaveGroup(p.id);
+      setProducts(prev => untangle(prev.map(x => x.id === p.id ? { ...x, groupId: '' } : x)));
+    } catch { alert("Couldn't save. Try again."); }
   }
 
   const q = search.trim().toLowerCase();
   const filtered = products.filter(p => {
-    if (q && !p.name.toLowerCase().includes(q) && !(p.barcode ?? '').includes(q)) return false;
+    if (q && !`${p.name} ${p.variantName ?? ''}`.toLowerCase().includes(q) && !(p.barcode ?? '').includes(q)) return false;
     if (catFilter && p.category !== catFilter) return false;
     if (statusFilter === 'in' && isExpired(p.bestBefore)) return false;
     if (statusFilter === 'past' && !isExpired(p.bestBefore)) return false;
@@ -383,6 +444,9 @@ export default function AdminPage() {
       return sort.dir === 'asc' ? c : -c;
     });
   }
+
+  // Colours of one product sit together, under the first one, wherever that sorts.
+  const rows = groupForCards(filtered).flatMap(g => g.map((p, i) => ({ p, sub: i > 0, count: i === 0 && g.length > 1 ? g.length : 0 })));
 
   function sortBy(key: SortKey) {
     setSort(s => s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'price' ? 'desc' : 'asc' });
@@ -441,6 +505,16 @@ export default function AdminPage() {
       </div>
 
       {inShopMsg && <p className="in-shop-msg">✓ Already in your shop: {inShopMsg}</p>}
+      {picked.length > 0 && (
+        <div className="pick-bar">
+          <b>{picked.length} selected</b>
+          <button type="button" className="pick-act" disabled={picked.length < 2 || grouping} onClick={groupPicked}>
+            {grouping ? 'Grouping…' : '⧉ Group as colours'}
+          </button>
+          <button type="button" className="pick-clear" onClick={() => setPicked([])}>Clear</button>
+          <span className="pick-hint">{picked.length < 2 ? 'Tick at least two products that are the same item in different colours or flavours' : 'They become one shop card with a chip for each'}</span>
+        </div>
+      )}
 
       {loading && <p className="loading">Loading…</p>}
       {!loading && products.length === 0 && <p className="empty">No products listed yet.</p>}
@@ -480,7 +554,7 @@ export default function AdminPage() {
             </thead>
             <tbody>
               {np.draft && <NewProductRow api={np} expired={isExpired(np.draft.bestBefore)} />}
-              {filtered.map(product => {
+              {rows.map(({ p: product, sub, count }) => {
                 const expired = isExpired(product.bestBefore);
                 if (editing === product.id) {
                   return (
@@ -552,16 +626,29 @@ export default function AdminPage() {
                   );
                 }
                 return (
-                  <tr key={product.id} id={`p-${product.id}`} className={flashId === product.id ? 'row-flash' : photosFor === product.id ? 'row-selected' : undefined}>
+                  <tr key={product.id} id={`p-${product.id}`} className={[flashId === product.id ? 'row-flash' : photosFor === product.id ? 'row-selected' : '', sub ? 'row-variant' : '', product.groupId ? 'row-grouped' : ''].filter(Boolean).join(' ') || undefined}>
                     <td className="prod-name-cell">
                       <div className="prod-name">
+                        <input type="checkbox" className="row-pick" checked={picked.includes(product.id)} onChange={() => togglePick(product.id)}
+                          aria-label={`Select ${product.name}${product.variantName ? ` ${product.variantName}` : ''}`} title="Tick products to group as colours" />
                         <button type="button" className="thumb-btn" title="Edit photos" aria-label={`Edit photos: ${product.name}`} onClick={() => openPhotos(product)}>
                           {product.photoUrl
                             ? <img src={product.photoUrl} alt="" />
                             : <span className="dash-noimg" aria-hidden="true" />}
                         </button>
-                        <EditableCell value={product.name} display={product.name}
-                          onSave={v => v ? quickSave(product, { name: v }) : Promise.resolve(false)} />
+                        <div className="prod-name-text">
+                          {sub
+                            ? <span className="variant-same">same product</span>
+                            : <EditableCell value={product.name} display={product.name}
+                                onSave={v => v ? quickSave(product, { name: v }) : Promise.resolve(false)} />}
+                          <div className="variant-line">
+                            {product.variantColor && <i className="variant-dot" style={{ background: product.variantColor }} aria-hidden="true" />}
+                            <EditableCell value={product.variantName ?? ''}
+                              display={product.variantName || (product.groupId ? `+ Name this ${variantLabel(product.category).toLowerCase()}` : '+ Colour / flavour')}
+                              onSave={v => renameVariant(product, v)} />
+                            {count > 0 && <span className="variant-count">{count} {variantLabel(product.category).toLowerCase()}s</span>}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td>
@@ -617,6 +704,8 @@ export default function AdminPage() {
                       {menuOpen === product.id && (
                         <div className="row-menu" role="menu">
                           <button type="button" role="menuitem" onClick={() => { setMenuOpen(null); openPhotos(product); }}>📷 Edit photos</button>
+                          <button type="button" role="menuitem" onClick={() => { setMenuOpen(null); addAnotherColour(product); }}>➕ Add another {variantLabel(product.category).toLowerCase()}</button>
+                          {product.groupId && <button type="button" role="menuitem" onClick={() => { setMenuOpen(null); removeFromGroup(product); }}>⧉ Remove from group</button>}
                           <button type="button" role="menuitem" className="danger" onClick={() => { setMenuOpen(null); removeProduct(product.id); }}>🗑 Remove</button>
                         </div>
                       )}

@@ -46,7 +46,7 @@ export default function MarketPriceModal({ product, onClose }: { product: Produc
               : <div className="mp-thumb" />}
             <div>
               <div className="mp-name">{product.name}</div>
-              {product.size && <div className="mp-size">{product.size}</div>}
+              {(product.size || product.variantName) && <div className="mp-size">{[product.variantName, product.size].filter(Boolean).join(' · ')}</div>}
             </div>
           </div>
           <div className="mp-rows">

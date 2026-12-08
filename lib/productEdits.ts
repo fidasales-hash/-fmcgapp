@@ -79,3 +79,28 @@ export async function removeProduct(id: string): Promise<void> {
   const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
   if (!res.ok) throw new Error('Remove failed');
 }
+
+// ── Colours / flavours ──
+async function jsonCall<T>(url: string, method: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Save failed');
+  return data as T;
+}
+
+export async function saveVariant(id: string, v: { variantName?: string; variantColor?: string }): Promise<void> {
+  await jsonCall(`/api/products/${id}/variant`, 'PATCH', v);
+}
+
+export async function leaveGroup(id: string): Promise<void> {
+  await jsonCall(`/api/products/${id}/variant`, 'PATCH', { leaveGroup: true });
+}
+
+export async function addColour(id: string, variantName: string): Promise<Product> {
+  return (await jsonCall<{ product: Product }>(`/api/products/${id}/colours`, 'POST', { variantName })).product;
+}
+
+// First id's name, category and size win. Returns the whole group.
+export async function groupAsColours(ids: string[]): Promise<Product[]> {
+  return (await jsonCall<{ products: Product[] }>('/api/products/group', 'POST', { ids })).products;
+}

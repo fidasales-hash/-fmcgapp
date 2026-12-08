@@ -1360,3 +1360,47 @@ a.market-link:hover, a.market-link:focus-visible { color: #1565C0; }
   .mp-view, .mp-close { padding: 0.75rem; font-size: 0.9rem; }
 }
 @keyframes mp-up { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ── Colours / flavours on shop cards ───────────── */
+.vb { margin: 0.25rem 0 0.15rem; }
+.vb-label { font-size: 0.72rem; color: #616161; margin: 0 0 0.3rem; overflow-wrap: anywhere; }
+.vb-label b { color: var(--text); }
+.vb-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.vb-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #bdbdbd; position: relative; cursor: pointer; padding: 0; flex: none; }
+.vb-dot.on { box-shadow: 0 0 0 2px var(--text); }
+.vb-dot.out::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: #757575; transform: rotate(-45deg); }
+.vb-chip { font: inherit; font-size: 0.7rem; font-weight: 600; border: 1.5px solid var(--border); border-radius: 12px; padding: 0.15rem 0.5rem; background: #fff; color: #424242; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vb-chip.on { border-color: var(--text); color: var(--text); font-weight: 800; }
+.vb-chip.out { color: #bdbdbd; text-decoration: line-through; }
+.vb-edit { border-top: 1px dashed #bbdefb; padding-top: 0.35rem; }
+.vb-add { font: inherit; font-size: 0.7rem; font-weight: 700; border: 1.5px dashed #1565C0; color: #1565C0; background: #fff; border-radius: 12px; padding: 0.15rem 0.5rem; cursor: pointer; }
+.vb-add:hover { background: #E3F2FD; }
+.vb-new { font: inherit; font-size: 0.72rem; border: 1.5px solid #1565C0; border-radius: 12px; padding: 0.15rem 0.5rem; min-width: 0; flex: 1 1 120px; }
+.vb-ok { font: inherit; font-size: 0.7rem; font-weight: 700; border: none; background: #1565C0; color: #fff; border-radius: 12px; padding: 0.2rem 0.6rem; cursor: pointer; }
+.vb-ok:disabled { opacity: 0.5; cursor: default; }
+.vb-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; font-size: 0.72rem; }
+.vb-rename { flex: 1 1 90px; min-width: 0; }
+.vb-rename .inl-cell { min-height: 0; padding: 0.05rem 0.3rem; border-style: dashed; font-size: 0.75rem; }
+.vb-color input { width: 24px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; cursor: pointer; }
+.vb-link { font: inherit; font-size: 0.7rem; background: none; border: none; color: #1565C0; text-decoration: underline; cursor: pointer; padding: 0; }
+.vb-join { width: 100%; margin-top: 0.35rem; font: inherit; font-size: 0.72rem; color: #1565C0; border: 1px dashed #90caf9; border-radius: 6px; padding: 0.2rem 0.3rem; background: #fff; cursor: pointer; }
+.cart-item-variant { font-size: 0.75rem; color: #616161; font-weight: 600; }
+
+/* ── Colours / flavours on admin Products ───────── */
+.row-pick { width: 15px; height: 15px; flex: none; cursor: pointer; accent-color: #1565C0; }
+.prod-name-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.prod-name-text > .inl-cell, .prod-name-text > .inl-input { font-weight: 600; }
+.variant-line { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.variant-line .inl-cell { flex: 0 1 auto; min-width: 0; font-weight: 600; font-size: 0.75rem; min-height: 0; padding: 0 0.25rem; }
+.variant-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; border: 1px solid rgba(0,0,0,0.15); }
+.variant-count { flex: none; font-size: 0.68rem; font-weight: 700; color: #1565C0; background: #E3F2FD; border-radius: 10px; padding: 0 0.45rem; }
+.variant-same { color: #9e9e9e; font-size: 0.8rem; font-weight: 400; padding: 0 0.25rem; }
+.row-grouped td { background: #fafcff; }
+.row-variant .prod-name-cell { padding-left: 1.6rem; position: relative; }
+.row-variant .prod-name-cell::before { content: ''; position: absolute; left: 0.7rem; top: 0; height: 50%; width: 0.55rem; border-left: 2px solid #c5cae9; border-bottom: 2px solid #c5cae9; border-bottom-left-radius: 6px; }
+.pick-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin: 0.5rem 0; background: #E3F2FD; border: 1px solid #90caf9; border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+.pick-bar b { color: #0d47a1; }
+.pick-act { font: inherit; font-weight: 700; background: #1565C0; color: #fff; border: none; border-radius: 6px; padding: 0.35rem 0.8rem; cursor: pointer; }
+.pick-act:disabled { opacity: 0.5; cursor: default; }
+.pick-clear { font: inherit; background: none; border: none; color: #1565C0; font-weight: 600; cursor: pointer; }
+.pick-hint { margin-left: auto; color: #616161; font-size: 0.8rem; }

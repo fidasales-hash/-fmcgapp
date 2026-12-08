@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cleanMarketUrl } from '@/lib/marketUrl';
 import { del, put } from '@vercel/blob';
 import { processProductImage } from '@/lib/imageProcess';
-import { deleteProduct, updateProduct, getProductByBarcode, getProductPhotoUrls } from '@/lib/db';
+import { deleteProduct, updateProduct, getProductByBarcode, getProductPhotoUrls, syncGroupShared, getProductGroupId, tidyGroup } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -49,6 +49,7 @@ export async function PATCH(
 
     if (!hasPhotoChanges) {
       await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, marketUrl, barcode, kosher, halal, vegan });
+      await syncGroupShared(id); // other colours keep the same name, category and size
       return NextResponse.json({ success: true });
     }
 
@@ -95,6 +96,7 @@ export async function PATCH(
     }
 
     await updateProduct(id, { name, size, bestBefore, category, notes, price, marketPrice, marketUrl, barcode, kosher, halal, vegan, photoUrl, photoUrl2, photoUrl3 });
+    await syncGroupShared(id);
     return NextResponse.json({ success: true, photoUrl, photoUrl2, photoUrl3 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Unknown error';
@@ -108,7 +110,9 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+    const groupId = await getProductGroupId(id);
     const result = await deleteProduct(id);
+    if (groupId) await tidyGroup(groupId);
     if (result) {
       const urls = [result.photoUrl, result.photoUrl2, result.photoUrl3].filter(Boolean);
       if (urls.length) await del(urls);
