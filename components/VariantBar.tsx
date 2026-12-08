@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Product } from '@/lib/types';
 import EditableCell from '@/components/EditableCell';
 import { variantLabel } from '@/lib/variants';
@@ -50,12 +50,7 @@ export default function VariantBar({ group, selected, onSelect, edit }: {
     if (!grouped && !selected.variantName) return null;
     return (
       <div className="vb">
-        <p className="vb-label">{label}: <b>{selected.variantName || '—'}</b></p>
-        {grouped && (
-          <div className="vb-chips" role="group" aria-label={`${label}s`}>
-            {group.map(p => <Chip key={p.id} p={p} on={p.id === selected.id} onClick={() => onSelect(p.id)} />)}
-          </div>
-        )}
+        <p className="vb-label vb-one">{label}: <b>{selected.variantName || '—'}</b></p>
       </div>
     );
   }
@@ -79,7 +74,7 @@ export default function VariantBar({ group, selected, onSelect, edit }: {
         ? <>{label}s · editing <b>{selected.variantName || 'unnamed'}</b></>
         : `${label}s: none yet`}</p>
       <div className="vb-chips">
-        {(grouped || selected.variantName) && group.map(p => <Chip key={p.id} p={p} on={p.id === selected.id} onClick={() => onSelect(p.id)} />)}
+        {!grouped && selected.variantName && group.map(p => <Chip key={p.id} p={p} on={p.id === selected.id} onClick={() => onSelect(p.id)} />)}
         {adding ? (
           <input className="vb-new" autoFocus value={newName} disabled={saving}
             placeholder={naming ? `Name this one, e.g. ${label === 'Flavour' ? 'Lemon' : 'Red'}` : `New ${label.toLowerCase()}, e.g. ${label === 'Flavour' ? 'Berry' : 'Pink'}`}
@@ -117,5 +112,93 @@ export default function VariantBar({ group, selected, onSelect, edit }: {
         </select>
       )}
     </div>
+  );
+}
+
+// D: a strip of tiny colour photos along the bottom of the main photo.
+// Fits as many as the card is wide; the rest go behind "+N".
+const THUMB = 28, GAP = 4, PAD = 6;
+
+function Thumb({ p, on, onPick }: { p: Product; on: boolean; onPick: (id: string) => void }) {
+  const out = p.inStock === false;
+  const name = p.variantName || 'Unnamed';
+  const style = p.photoUrl ? undefined : { background: p.variantColor || '#eeeeee' };
+  return (
+    <button type="button" className={`vs-th${on ? ' on' : ''}${out ? ' out' : ''}`} style={style}
+      title={out ? `${name} (sold out)` : name} aria-label={out ? `${name}, sold out` : name} aria-pressed={on}
+      onClick={e => { e.stopPropagation(); onPick(p.id); }}>
+      {p.photoUrl
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={p.photoUrl} alt="" loading="lazy" />
+        : !p.variantColor && <span>{name.charAt(0).toUpperCase()}</span>}
+    </button>
+  );
+}
+
+export function VariantStrip({ group, selected, onSelect }: {
+  group: Product[];
+  selected: Product;
+  onSelect: (id: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [cap, setCap] = useState(group.length);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setCap(Math.max(2, Math.floor((el.clientWidth - 2 * PAD + GAP) / (THUMB + GAP))));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.parentElement?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [open]);
+
+  const label = variantLabel(selected.category);
+  const fits = group.length <= cap;
+  let shown = fits ? group : group.slice(0, cap - 1);
+  // Keep the chosen colour in view.
+  if (!shown.some(p => p.id === selected.id)) shown = [...shown.slice(0, -1), selected];
+  const hidden = group.length - shown.length;
+  const pick = (id: string) => { setOpen(false); onSelect(id); };
+
+  return (
+    <>
+      {open && (
+        <div className="vs-pop" role="group" aria-label={`Pick a ${label.toLowerCase()}`} onClick={e => e.stopPropagation()}>
+          <p>Pick a {label.toLowerCase()}</p>
+          <div className="vs-pop-list">
+            {group.map(p => (
+              <button key={p.id} type="button" className={`vs-pop-item${p.id === selected.id ? ' on' : ''}${p.inStock === false ? ' out' : ''}`}
+                onClick={e => { e.stopPropagation(); pick(p.id); }}>
+                <span className={`vs-th${p.inStock === false ? ' out' : ''}`} style={p.photoUrl ? undefined : { background: p.variantColor || '#eeeeee' }} aria-hidden="true">
+                  {p.photoUrl
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={p.photoUrl} alt="" loading="lazy" />
+                    : !p.variantColor && (p.variantName || 'U').charAt(0).toUpperCase()}
+                </span>
+                <span>{p.variantName || 'Unnamed'}{p.inStock === false ? ' · sold out' : ''}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div ref={ref} className="vs" role="group" aria-label={`${label}s`} onClick={e => e.stopPropagation()}
+        onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
+        {shown.map(p => <Thumb key={p.id} p={p} on={p.id === selected.id} onPick={pick} />)}
+        {hidden > 0 && (
+          <button type="button" className={`vs-th vs-more${open ? ' on' : ''}`} aria-expanded={open}
+            aria-label={`${hidden} more ${label.toLowerCase()}s`} title={`See all ${group.length}`}
+            onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>+{hidden}</button>
+        )}
+      </div>
+    </>
   );
 }

@@ -9,7 +9,7 @@ import DietChips from '@/components/DietChips';
 import { useNewProduct } from '@/components/NewProductDraft';
 import ShopNewProductCard from '@/components/ShopNewProductCard';
 import { saveProductFields, saveProductPhoto, clearProductPhoto, rotatedPhoto, saveProductQuantity, saveProductStock, removeProduct, saveVariant, leaveGroup, addColour, groupAsColours } from '@/lib/productEdits';
-import VariantBar, { type VariantEdit } from '@/components/VariantBar';
+import VariantBar, { VariantStrip, type VariantEdit } from '@/components/VariantBar';
 import { groupForCards, nameWithVariant, variantLabel } from '@/lib/variants';
 
 const WHATSAPP_NUMBER = '27615807797';
@@ -134,7 +134,7 @@ type CardEdit = {
   busy: string; // '' or what's being saved, shown over the photo
 };
 
-function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, onUpdateQty, edit, flash, variantBar }: {
+function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, onUpdateQty, edit, flash, variantBar, photoStrip }: {
   product: Product;
   onExpand: (urls: string[], index: number) => void;
   onMarketInfo: (product: Product) => void;
@@ -143,7 +143,8 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
   onUpdateQty: (id: string, qty: number) => void;
   edit?: CardEdit;
   flash?: boolean;
-  variantBar?: React.ReactNode; // colour / flavour chips, under the size
+  variantBar?: React.ReactNode; // colour / flavour name (and edit tools), under the size
+  photoStrip?: React.ReactNode; // tiny colour photos along the bottom of the photo
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
@@ -203,7 +204,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
   return (
     <div id={`p-${product.id}`} className={`card ${expired ? 'expired' : 'fresh'}${soldOut ? ' sold-out' : ''}${edit ? ' card-editing' : ''}${flash ? ' card-flash' : ''}`}>
       <div
-        className={`photo-wrap${dragging ? ' dragging' : ''}`}
+        className={`photo-wrap${dragging ? ' dragging' : ''}${photoStrip ? ' has-strip' : ''}`}
         style={{ cursor: 'pointer' }}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -238,7 +239,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
                 aria-label="Next photo">›</button>
             )}
             {!edit && (
-              <div style={{ position: 'absolute', bottom: '0.4rem', left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: '0.3rem', pointerEvents: 'none' }}>
+              <div className="photo-dots" style={{ position: 'absolute', left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: '0.3rem', pointerEvents: 'none' }}>
                 {photos.map((_, i) => (
                   <span key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: i === idx ? '#fff' : 'rgba(255,255,255,0.45)' }} />
                 ))}
@@ -267,6 +268,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
               onChange={e => { const f = e.target.files?.[0]; if (f) edit.photo(slot, f); e.target.value = ''; }} />
           </>
         )}
+        {photoStrip}
       </div>
       {edit ? (
         <div className="card-body ce-body">
@@ -404,6 +406,7 @@ function GroupCard({ group, editFor, variantEdit, cartQtyFor, flashId, ...rest }
       edit={editFor?.(selected)}
       flash={group.some(p => p.id === flashId)}
       variantBar={<VariantBar group={group} selected={selected} onSelect={setSelId} edit={variantEdit} />}
+      photoStrip={group.length > 1 ? <VariantStrip group={group} selected={selected} onSelect={setSelId} /> : undefined}
     />
   );
 }
