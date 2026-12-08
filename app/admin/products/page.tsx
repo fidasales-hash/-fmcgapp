@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import { cleanMarketUrl } from '@/lib/marketUrl';
 import type { Product } from '@/lib/types';
 import StockSwitch from '@/components/StockSwitch';
 import DietChips from '@/components/DietChips';
@@ -64,12 +65,13 @@ export default function AdminPage() {
     setSaveError('');
   }
 
-  // Side photo panel: reuses the edit state (startEdit fills every field, so
+  // Side photo panel (also holds the Market Price Link box): reuses the edit state (startEdit fills every field, so
   // saveEdit sends the product unchanged apart from the photos).
   const [photosFor, setPhotosFor] = useState<string | null>(null);
   const [rotating, setRotating] = useState(false);
   const photoProduct = photosFor ? products.find(p => p.id === photosFor) ?? null : null;
   const photosChanged = !!(editPhotos.file1 || editPhotos.file2 || editPhotos.file3 || editPhotos.clear2 || editPhotos.clear3);
+  const linkChanged = !!photoProduct && cleanMarketUrl(editForm.marketUrl) !== (photoProduct.marketUrl ?? '');
 
   // Barcode box: a scan (or Enter / Search) drops a yellow row on top of the
   // table + the Add photos panel beside it. Already in the shop: that row flashes.
@@ -203,23 +205,30 @@ export default function AdminPage() {
     });
   }
 
-  async function saveEdit(id: string) {
+  // The photo panel passes `latest` (the product as it is now in the table),
+  // so a save there can't undo inline edits made while the panel was open.
+  async function saveEdit(id: string, latest?: Product) {
     setSaving(true);
     setSaveError('');
     try {
+      const f: EditForm = latest
+        ? { name: latest.name, size: latest.size, bestBefore: latest.bestBefore, category: latest.category, notes: latest.notes,
+            price: String(latest.price ?? 0), marketPrice: String(latest.marketPrice ?? 0), marketUrl: editForm.marketUrl,
+            barcode: latest.barcode ?? '', kosher: !!latest.kosher, halal: !!latest.halal, vegan: !!latest.vegan }
+        : editForm;
       const fd = new FormData();
-      fd.append('name', editForm.name);
-      fd.append('size', editForm.size);
-      fd.append('bestBefore', bbValue.current);
-      fd.append('category', editForm.category);
-      fd.append('notes', editForm.notes);
-      fd.append('price', String(parseFloat(editForm.price) || 0));
-      fd.append('marketPrice', String(parseFloat(editForm.marketPrice) || 0));
-      fd.append('marketUrl', editForm.marketUrl.trim());
-      fd.append('barcode', editForm.barcode.trim());
-      fd.append('kosher', editForm.kosher ? 'true' : 'false');
-      fd.append('halal', editForm.halal ? 'true' : 'false');
-      fd.append('vegan', editForm.vegan ? 'true' : 'false');
+      fd.append('name', f.name);
+      fd.append('size', f.size);
+      fd.append('bestBefore', latest ? (latest.bestBefore ?? '') : bbValue.current);
+      fd.append('category', f.category);
+      fd.append('notes', f.notes);
+      fd.append('price', String(parseFloat(f.price) || 0));
+      fd.append('marketPrice', String(parseFloat(f.marketPrice) || 0));
+      fd.append('marketUrl', f.marketUrl.trim());
+      fd.append('barcode', f.barcode.trim());
+      fd.append('kosher', f.kosher ? 'true' : 'false');
+      fd.append('halal', f.halal ? 'true' : 'false');
+      fd.append('vegan', f.vegan ? 'true' : 'false');
       if (editPhotos.file1) fd.append('photo1', editPhotos.file1);
       if (editPhotos.file2) fd.append('photo2', editPhotos.file2);
       if (editPhotos.file3) fd.append('photo3', editPhotos.file3);
@@ -229,19 +238,24 @@ export default function AdminPage() {
       const res = await fetch(`/api/products/${id}`, { method: 'PATCH', body: fd });
       const resData = await res.json().catch(() => ({}));
       if (res.ok) {
+        // A save with no photo changes (e.g. only the market price link) gets
+        // no photo URLs back: keep the current photos rather than blanking them.
+        const hasUrls = 'photoUrl2' in resData;
         const newUrl1: string = resData.photoUrl ?? '';
         const newUrl2: string = resData.photoUrl2 ?? '';
         const newUrl3: string = resData.photoUrl3 ?? '';
+        const savedLink = cleanMarketUrl(editForm.marketUrl);
         setEditPhotos(ep => ({
           ...ep,
           file1: null, preview1: newUrl1 || ep.preview1,
-          file2: null, preview2: newUrl2,
-          file3: null, preview3: newUrl3,
+          file2: null, preview2: hasUrls ? newUrl2 : ep.preview2,
+          file3: null, preview3: hasUrls ? newUrl3 : ep.preview3,
           clear2: false, clear3: false,
         }));
+        setEditForm(f => ({ ...f, marketUrl: savedLink }));
         setProducts(prev => prev.map(p =>
           p.id === id
-            ? { ...p, photoUrl: newUrl1 || p.photoUrl, photoUrl2: newUrl2, photoUrl3: newUrl3 }
+            ? { ...p, marketUrl: savedLink, ...(hasUrls ? { photoUrl: newUrl1 || p.photoUrl, photoUrl2: newUrl2, photoUrl3: newUrl3 } : {}) }
             : p
         ));
         setSavedOk(true);
@@ -634,10 +648,20 @@ export default function AdminPage() {
               <DropZone preview={editPhotos.preview3} label="Photo 3" onFile={f => handlePhotoFile(3, f)}
                 onClear={editPhotos.preview3 ? () => clearPhoto(3) : undefined} />
             </div>
+            <label className="field-label" htmlFor="panel-market-url" style={{ marginTop: '0.6rem' }}>
+              Market Price Link <span style={{ fontSize: '0.72rem', color: 'var(--muted)', fontWeight: 400 }}>optional</span>
+            </label>
+            <input id="panel-market-url" className="field" type="url" inputMode="url" placeholder="https://… page where it sells at the market price"
+              value={editForm.marketUrl} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, marketUrl: v })); }}
+              style={{ marginBottom: '0.3rem' }} />
+            {cleanMarketUrl(editForm.marketUrl) && (
+              <a href={cleanMarketUrl(editForm.marketUrl)} target="_blank" rel="noopener noreferrer"
+                style={{ display: 'inline-block', marginBottom: '0.5rem', fontSize: '0.8rem', fontWeight: 600, color: '#1565C0' }}>Open link ↗</a>
+            )}
             {saveError && <p className="error" style={{ margin: '0 0 0.5rem' }}>{saveError}</p>}
-            <button type="button" className="btn-primary" style={{ marginBottom: 0 }} disabled={saving || !photosChanged}
-              onClick={() => saveEdit(photoProduct.id)}>
-              {saving ? 'Saving…' : savedOk && !photosChanged ? 'Saved ✓' : 'Save photos'}
+            <button type="button" className="btn-primary" style={{ marginBottom: 0 }} disabled={saving || !(photosChanged || linkChanged)}
+              onClick={() => saveEdit(photoProduct.id, photoProduct)}>
+              {saving ? 'Saving…' : savedOk && !photosChanged && !linkChanged ? 'Saved ✓' : photosChanged ? 'Save' : 'Save link'}
             </button>
           </aside>
         )}
