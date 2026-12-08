@@ -8,6 +8,7 @@ export interface Product {
   price: number;       // ZAR clearance price
   marketPrice: number; // ZAR normal retail price
   marketUrl?: string;  // page at a retailer showing marketPrice ('' = none)
+  marketCheckedAt?: string; // ISO time the link/market price was last saved ('' = never)
   photoUrl: string;
   photoUrl2: string;
   photoUrl3: string;

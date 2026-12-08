@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { cleanMarketUrl, marketUrlHost } from '@/lib/marketUrl';
+import MarketPriceModal from '@/components/MarketPriceModal';
 import type { Product } from '@/lib/types';
 import StockSwitch from '@/components/StockSwitch';
 import EditableCell from '@/components/EditableCell';
@@ -131,9 +132,10 @@ type CardEdit = {
   busy: string; // '' or what's being saved, shown over the photo
 };
 
-function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edit, flash }: {
+function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, onUpdateQty, edit, flash }: {
   product: Product;
   onExpand: (urls: string[], index: number) => void;
+  onMarketInfo: (product: Product) => void;
   onAddToCart: (product: Product) => void;
   cartQty: number;
   onUpdateQty: (id: string, qty: number) => void;
@@ -316,7 +318,13 @@ function ProductCard({ product, onExpand, onAddToCart, cartQty, onUpdateQty, edi
             <div className="price-wrap">
               {hasDeal && (marketLink ? (
                 <a className="market-price market-link" href={marketLink} target="_blank" rel="noopener noreferrer nofollow"
-                  title={`See it at ${marketUrlHost(marketLink)}`} aria-label={`Market price R ${Number(product.marketPrice).toFixed(2)}, see it at ${marketUrlHost(marketLink)} (opens a new tab)`}>
+                  aria-haspopup="dialog" aria-label={`Market price R ${Number(product.marketPrice).toFixed(2)} at ${marketUrlHost(marketLink)}: see the saving`}
+                  onClick={e => {
+                    // Plain click opens the pop-up; Ctrl/Cmd/middle-click still opens the page itself.
+                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    onMarketInfo(product);
+                  }}>
                   R {Number(product.marketPrice).toFixed(2)}<span className="market-link-arrow" aria-hidden="true">↗</span>
                 </a>
               ) : (
@@ -650,6 +658,8 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
   const [status, setStatus] = useState('All');
   const [sort, setSort] = useState('newest');
   const [lightboxImgs, setLightboxImgs] = useState<string[]>([]);
+  const [marketInfo, setMarketInfo] = useState<Product | null>(null);
+  const closeMarketInfo = useCallback(() => setMarketInfo(null), []);
   const [lightboxIdx, setLightboxIdx] = useState(0);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -778,6 +788,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
 
   return (
     <>
+      {marketInfo && <MarketPriceModal product={marketInfo} onClose={closeMarketInfo} />}
       {lightboxImgs.length > 0 && (
         <div className="lightbox-backdrop"
           onTouchStart={e => { lbTouchX.current = e.touches[0].clientX; }}
@@ -929,6 +940,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
                   key={product.id}
                   product={product}
                   onExpand={(urls, idx) => { setLightboxImgs(urls); setLightboxIdx(idx); }}
+                  onMarketInfo={setMarketInfo}
                   onAddToCart={addToCart}
                   cartQty={cart.find(i => i.product.id === product.id)?.qty ?? 0}
                   onUpdateQty={updateQty}

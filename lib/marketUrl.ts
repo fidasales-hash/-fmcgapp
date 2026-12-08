@@ -20,3 +20,18 @@ export function cleanMarketUrl(raw: unknown): string {
 export function marketUrlHost(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
+
+const RETAILERS: Record<string, string> = {
+  'takealot.com': 'Takealot', 'checkers.co.za': 'Checkers', 'pnp.co.za': 'Pick n Pay',
+  'woolworths.co.za': 'Woolworths', 'shoprite.co.za': 'Shoprite', 'makro.co.za': 'Makro',
+  'spar.co.za': 'Spar', 'amazon.co.za': 'Amazon', 'dischem.co.za': 'Dis-Chem',
+  'clicks.co.za': 'Clicks', 'game.co.za': 'Game', 'builders.co.za': 'Builders',
+};
+
+// "Takealot" for takealot.com links, otherwise the bare host ("example.co.za").
+export function marketRetailerName(url: string): string {
+  const host = marketUrlHost(url);
+  if (!host) return '';
+  const known = Object.keys(RETAILERS).find(d => host === d || host.endsWith(`.${d}`));
+  return known ? RETAILERS[known] : host;
+}
