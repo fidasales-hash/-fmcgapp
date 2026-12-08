@@ -834,6 +834,8 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
       <div className="page-wrap">
         <div className="top-bar">
         <header className="site-header">
+          {/* Admin tools hang off the cart's right edge, so they move over when the cart count makes it wider. */}
+          <div className="header-left">
           <button className="cart-btn" onClick={() => setCartOpen(true)} aria-label="Open order">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
@@ -849,6 +851,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
               </button>
             </div>
           )}
+          </div>
           <div className="site-wordmark">
             <span className="site-wordmark-text">
               <span className="site-wordmark-super">CLEARANCE</span>
