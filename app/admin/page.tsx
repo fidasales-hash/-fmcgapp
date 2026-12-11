@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { Product, Seller } from '@/lib/types';
 import { isExpired, isExpiringSoon, exportCSV } from '@/lib/productUtils';
+import { photoSrc } from '@/lib/photoSrc';
 
 const CLAUDE_KEY = 'claudeApiEnabled';
 
@@ -142,7 +143,7 @@ export default function AdminDashboard() {
                       <td>
                         <div className="dash-prod">
                           {p.photoUrl
-                            ? <img src={p.photoUrl} alt="" />
+                            ? <img src={photoSrc(p.photoUrl, 128)} alt="" />
                             : <span className="dash-noimg" aria-hidden="true" />}
                           <span>{p.name}</span>
                         </div>

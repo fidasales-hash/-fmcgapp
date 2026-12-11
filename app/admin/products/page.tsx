@@ -10,6 +10,7 @@ import { isExpired, exportCSV } from '@/lib/productUtils';
 import { useNewProduct, NewProductRow, NewProductPanel } from '@/components/NewProductDraft';
 import { groupForCards, variantLabel } from '@/lib/variants';
 import { saveVariant, leaveGroup, addColour, groupAsColours } from '@/lib/productEdits';
+import { photoSrc } from '@/lib/photoSrc';
 
 const CATEGORIES = ['Drinks', 'Tinned & Canned', 'Snacks & Confectionery', 'Bakery & Cereals', 'Home & Cleaning', 'Health & Beauty', 'Baby & Toddler', 'Pet', 'Electronics', 'Other'];
 
@@ -561,7 +562,7 @@ export default function AdminPage() {
                     <tr key={product.id} className="prod-editing">
                       <td colSpan={11}>
                         <div className="prod-edit">
-                          <img src={product.photoUrl} alt={product.name} className="admin-thumb" />
+                          <img src={photoSrc(product.photoUrl, 128)} alt={product.name} className="admin-thumb" />
                           <div className="edit-form">
                     <input className="field" value={editForm.name} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, name: v })); }} placeholder="Name" />
                     <input className="field" value={editForm.size} onChange={e => { const v = e.target.value; setEditForm(f => ({ ...f, size: v })); }} placeholder="Size / weight" />
@@ -633,7 +634,7 @@ export default function AdminPage() {
                           aria-label={`Select ${product.name}${product.variantName ? ` ${product.variantName}` : ''}`} title="Tick products to group as colours" />
                         <button type="button" className="thumb-btn" title="Edit photos" aria-label={`Edit photos: ${product.name}`} onClick={() => openPhotos(product)}>
                           {product.photoUrl
-                            ? <img src={product.photoUrl} alt="" />
+                            ? <img src={photoSrc(product.photoUrl, 640)} alt="" />
                             : <span className="dash-noimg" aria-hidden="true" />}
                         </button>
                         <div className="prod-name-text">

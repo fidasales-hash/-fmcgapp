@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { Product } from '@/lib/types';
 import { cleanMarketUrl, marketRetailerName } from '@/lib/marketUrl';
+import { photoSrc } from '@/lib/photoSrc';
 
 // Shop: opened from a card's crossed-out market price. Shows where that price
 // comes from and the saving, so customers can check the deal without leaving
@@ -42,7 +43,7 @@ export default function MarketPriceModal({ product, onClose }: { product: Produc
           <div className="mp-prod">
             {product.photoUrl
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={product.photoUrl} alt="" className="mp-thumb" />
+              ? <img src={photoSrc(product.photoUrl, 128)} alt="" className="mp-thumb" />
               : <div className="mp-thumb" />}
             <div>
               <div className="mp-name">{product.name}</div>

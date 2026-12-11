@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Product } from '@/lib/types';
 import EditableCell from '@/components/EditableCell';
 import { variantLabel } from '@/lib/variants';
+import { photoSrc } from '@/lib/photoSrc';
 
 // The row of colour / flavour choices on a shop card.
 // Customers: tap a chip to switch the card to that colour.
@@ -129,7 +130,7 @@ function Thumb({ p, on, onPick }: { p: Product; on: boolean; onPick: (id: string
       onClick={e => { e.stopPropagation(); onPick(p.id); }}>
       {p.photoUrl
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={p.photoUrl} alt="" loading="lazy" />
+        ? <img src={photoSrc(p.photoUrl, 96)} alt="" loading="lazy" />
         : !p.variantColor && <span>{name.charAt(0).toUpperCase()}</span>}
     </button>
   );
@@ -181,7 +182,7 @@ export function VariantStrip({ group, selected, onSelect }: {
                 <span className={`vs-th${p.inStock === false ? ' out' : ''}`} style={p.photoUrl ? undefined : { background: p.variantColor || '#eeeeee' }} aria-hidden="true">
                   {p.photoUrl
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={p.photoUrl} alt="" loading="lazy" />
+                    ? <img src={photoSrc(p.photoUrl, 96)} alt="" loading="lazy" />
                     : !p.variantColor && (p.variantName || 'U').charAt(0).toUpperCase()}
                 </span>
                 <span>{p.variantName || 'Unnamed'}{p.inStock === false ? ' · sold out' : ''}</span>
