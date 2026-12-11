@@ -11,6 +11,8 @@ import ShopNewProductCard from '@/components/ShopNewProductCard';
 import { saveProductFields, saveProductPhoto, clearProductPhoto, rotatedPhoto, saveProductQuantity, saveProductStock, removeProduct, saveVariant, leaveGroup, addColour, groupAsColours } from '@/lib/productEdits';
 import VariantBar, { VariantStrip, type VariantEdit } from '@/components/VariantBar';
 import { groupForCards, nameWithVariant, variantLabel } from '@/lib/variants';
+import { mixCards, mixDayNow } from '@/lib/mixOrder';
+import { photoSrc } from '@/lib/photoSrc';
 
 const WHATSAPP_NUMBER = '27615807797';
 
@@ -213,7 +215,7 @@ function ProductCard({ product, onExpand, onMarketInfo, onAddToCart, cartQty, on
       >
         {shownUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={shownUrl} alt={product.name} loading="lazy" />
+          <img src={photoSrc(shownUrl, 640)} alt={product.name} loading="lazy" />
         ) : (
           <div className="photo-empty">+ Photo {slot}</div>
         )}
@@ -546,7 +548,7 @@ function CartDrawer({ cart, onClose, onUpdateQty, onRemove, onClear }: {
               {cart.map(({ product, qty }) => (
                 <div key={product.id} className="cart-item">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={product.photoUrl} alt={product.name} className="cart-item-img" />
+                  <img src={photoSrc(product.photoUrl, 128)} alt={product.name} className="cart-item-img" />
                   <div className="cart-item-info">
                     <p className="cart-item-name">{product.name}</p>
                     {product.variantName && <p className="cart-item-variant">{product.variantName}</p>}
@@ -577,7 +579,11 @@ function CartDrawer({ cart, onClose, onUpdateQty, onRemove, onClear }: {
 }
 
 
-export default function StorefrontClient({ initialProducts, initialCategory = 'All' }: { initialProducts: Product[]; initialCategory?: string }) {
+export default function StorefrontClient({ initialProducts, initialCategory = 'All', mixDay = mixDayNow() }: {
+  initialProducts: Product[];
+  initialCategory?: string;
+  mixDay?: number; // which category leads the Mixed order today (from the server)
+}) {
   // "← Back to admin" shows only when the shop was opened from the admin's
   // "View store" link (?from=/admin/...). Remembered for this tab only.
   const [adminBack, setAdminBack] = useState('');
@@ -748,7 +754,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
     window.history.replaceState(null, '', url);
   }
   const [status, setStatus] = useState('All');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState('mixed');
   const [lightboxImgs, setLightboxImgs] = useState<string[]>([]);
   const [marketInfo, setMarketInfo] = useState<Product | null>(null);
   const closeMarketInfo = useCallback(() => setMarketInfo(null), []);
@@ -854,17 +860,23 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
     return new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime();
   };
 
+  // Newest-first, then for "Mixed" take turns through the categories.
+  const inOrder = (list: Product[]) => {
+    const sorted = [...list].sort(sortFn);
+    return sort === 'mixed' ? mixCards(groupForCards(sorted), mixDay).flat() : sorted;
+  };
+
   // Edit mode freezes the order so a card stays put while you change it
   // (e.g. flipping Off doesn't send it to the bottom). Re-sorts when Edit is
   // turned off, or when you pick a different sort.
   const editing = !!adminBack && editMode;
   if (!editing) frozenOrder.current = null;
   else if (!frozenOrder.current || frozenOrder.current.sort !== sort) {
-    frozenOrder.current = { sort, order: new Map([...products].sort(sortFn).map((p, i) => [p.id, i])) };
+    frozenOrder.current = { sort, order: new Map(inOrder(products).map((p, i) => [p.id, i])) };
   }
   const order = frozenOrder.current?.order;
 
-  const filtered = products
+  const matching = products
     .filter(p => {
       const expired = isExpired(p.bestBefore);
       return (
@@ -874,9 +886,9 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
         (sort !== 'under-100' || p.price < 100)
       );
     })
-    .sort(order
-      ? (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)
-      : sortFn);
+  const filtered = order
+    ? matching.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity))
+    : inOrder(matching);
   // Colours of one product share a card, placed where its first colour sorts.
   const cards = groupForCards(filtered);
 
@@ -906,7 +918,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
           onClick={() => setLightboxImgs([])}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lightboxImgs[lightboxIdx]} alt="" className="lightbox-img" onClick={e => e.stopPropagation()} />
+          <img src={photoSrc(lightboxImgs[lightboxIdx], 1080)} alt="" className="lightbox-img" onClick={e => e.stopPropagation()} />
           <button className="lightbox-close" onClick={() => setLightboxImgs([])} aria-label="Close">✕</button>
           {lightboxIdx > 0 && (
             <button className="lightbox-arrow lightbox-arrow-left"
@@ -993,6 +1005,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
             <option value="Past Best Before">Past BB</option>
           </select>
           <select className="mobile-select" value={sort} onChange={e => setSort(e.target.value)}>
+            <option value="mixed">Mixed</option>
             <option value="newest">Newest</option>
             <option value="popular">Popular</option>
             <option value="price-asc">Low→High</option>
@@ -1027,7 +1040,7 @@ export default function StorefrontClient({ initialProducts, initialCategory = 'A
             </div>
             <div className="sidebar-section">
               <p className="sidebar-label">Sort</p>
-              {([['newest', 'Newest'], ['popular', 'Popular'], ['price-asc', 'Price: Low→High'], ['price-desc', 'Price: High→Low'], ['under-100', 'Under R100']] as const).map(([val, label]) => (
+              {([['mixed', 'Mixed'], ['newest', 'Newest'], ['popular', 'Popular'], ['price-asc', 'Price: Low→High'], ['price-desc', 'Price: High→Low'], ['under-100', 'Under R100']] as const).map(([val, label]) => (
                 <button key={val} className={`sidebar-chip${sort === val ? ' active' : ''}`} onClick={() => setSort(val)}>
                   {label}
                 </button>

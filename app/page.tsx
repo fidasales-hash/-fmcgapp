@@ -1,5 +1,6 @@
 import { getAllProducts } from '@/lib/db';
 import StorefrontClient from './StorefrontClient';
+import { mixDayNow } from '@/lib/mixOrder';
 import type { Metadata } from 'next';
 
 const SITE_URL = 'https://clearanceshop.co.za';
@@ -21,5 +22,5 @@ export const revalidate = 30;
 export default async function Page({ searchParams }: Props) {
   const { category } = await searchParams;
   const products = await getAllProducts();
-  return <StorefrontClient initialProducts={products} initialCategory={category || 'All'} />;
+  return <StorefrontClient initialProducts={products} initialCategory={category || 'All'} mixDay={mixDayNow()} />;
 }
